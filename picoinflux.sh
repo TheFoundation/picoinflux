@@ -32,14 +32,20 @@ _sys_load_percent() {
     NCPU=$(which nproc &>/dev/null && nproc ||  (grep ^processor /proc/cpuinfo |wc -l) );
     LOAD_MID=$(cut /proc/loadavg -d" " -f2);
     LOAD_SHORT=$(cut /proc/loadavg -d" " -f1);
+    echo
     echo sys_load_percent_shortterm=$(echo ${NCPU} ${LOAD_SHORT} | awk '{printf  100*$2/$1 }' ) ;
+    echo
     echo sys_load_percent_midterm=$(echo ${NCPU} ${LOAD_MID}     | awk '{printf  100*$2/$1 }' ) ;
+    echo
     # second uptime field ( idle ) is ncpu*uptime(s) , so 8 seconds for 8 cores fullly idling ;
     echo sys_load_percent_uptime=$(awk '{printf  100-100*$2/'${NCPU}'/$1 }' /proc/uptime) ; } ;
 
 _sys_memory_percent() {
     grep -e "[0-9]" /proc/swaps |awk '{print  $1 "=" (-$4/$3*100) }'|sed 's/^/sys_mem_percent_swap_/g;s/\(\/\|\t\)/_/g;s/_\+/_/g';
-    echo "sys_mem_percent_ram="$(echo $(grep -e MemTotal -e MemFree -e Buffers -e Cached /proc/meminfo|sed 's/\([0-9]\+\) kB/\1/g;s/\( \|\t\)//g;'|cut -d: -f2)|awk '{print 100-100*($2+$3+$4)/$1}') ; } ;
+    echo
+    echo "sys_mem_percent_ram="$(echo $(grep -e MemTotal -e MemFree -e Buffers -e Cached /proc/meminfo|sed 's/\([0-9]\+\) kB/\1/g;s/\( \|\t\)//g;'|cut -d: -f2)|awk '{print 100-100*($2+$3+$4)/$1}') 
+    echo ; } ;
+    
 
 _libvirt_mem_percent() { # Libvirt-VM memory
 which virsh &>/dev/null && (
@@ -125,13 +131,13 @@ test -e /dev/shm/.picolastupdatecheck && LASTUPDCHECK=$(cat /dev/shm/.picolastup
         test -f /proc/1/net/wireless && (cat /proc/1/net/wireless |sed 's/ \+/ /g;s/^ //g'|grep :|cut -d" " -f1,4|sed 's/\.//g'|sed 's/^/wireless_level_proc_/g;s/:/=/g;s/ //g') |grep -v "=0$"
 # wireless from iw
  which iw &>/dev/null && {
-	 wlbuf="";
+      wlbuf="";
       for mydev in $(cat /proc/net/dev|cut -d: -f1|sed 's/^ \+//g'|grep -e ^iwl -e ^wl -e ^wlan -e ^wifi -e ^ap );do
           wlprefix="";wlbuf="";
-          iw dev $mydev station dump |grep -e Station -e signal|grep -v -e beaconsignal -e lastack |cut -d"[" -f1|sed 's/(on /_/g;s/)//g;s/^Station \(..\):\(..\):\(..\):\(..\):\(..\):\(..\)/wireless_level_iw_\1\2\3\4\5\6/g;s/ avg:/_avg:/g;s/ //g;s/dBm//g'|while read line ;do echo "$line"|grep -q ^wireless_level && { wlprefix="$line" ; } ; echo "$line"|grep -q ^wireless_level  || { echo ${wlprefix}_${line} ; }  ;done|sed 's/: /=/g'|grep -e signal= -e avg= |while read result ;do
+          iw dev $mydev station dump |grep -e Station -e signal|grep -v -e beaconsignal -e lastack |cut -d"[" -f1|sed 's/(on /_/g;s/)//g;s/^Station \(..\):\(..\):\(..\):\(..\):\(..\):\(..\)/wireless_level_iw,mac=\1\2\3\4\5\6,dev=/g;s/ avg:/_avg:/g;s/ //g;s/dBm//g'|while read line ;do echo "$line"|grep -q ^wireless_level && { wlprefix="$line" ; } ; echo "$line"|grep -q ^wireless_level  || { echo ${wlprefix}_${line} ; }  ;done|sed 's/: /=/g'|grep -e signal= -e avg= |while read result ;do
           mac=$(echo ${result//*level_sta_/}|cut -d "_" -f4);
           macsum=$(echo $mac|md5sum |cut -d" " -f1);
-          echo $result|sed 's/'$mac'/'$macsum'/g';done ; done; } ;
+          echo $result|sed 's/'$mac'/'$macsum'/g;s/dev=_/dev=/g;s/_signal/,signal/g;s/_beaconsignal/,beaconsignal/g';done ; done ; } ;
 
 
 
@@ -144,26 +150,25 @@ _diskstats() {
   ##disks
   test -f /proc/diskstats && cat /proc/diskstats |grep -v -e dm- -e "0 0 0 0 0 0 0 0 0 0 0$"|sed 's/ \+/ /g'|cut -d" " -f4-|while read disk;do 
       set $disk;
-      echo "disk_"$1"_"reads-completed=$2   ;
-      echo "disk_"$1"_"reads-merged=$3      ;
-      echo "disk_"$1"_"reads-sectors=$4     ;
-      echo "disk_"$1"_"ms-reads=$5          ;
-      echo "disk_"$1"_"writes-completed=$6  ;
-      echo "disk_"$1"_"writes-merged=$7     ;
-      echo "disk_"$1"_"writes-sectors=$8    ;
-      echo "disk_"$1"_"ms-writes=$9         ;
-      echo "disk_"$1"_"io-current=${10}     ;
-      echo "disk_"$1"_"io-ms=${11}          ;
-      echo "disk_"$1"_"io-ms-weighted=${12} ; done| grep -v -e  "^disk_[vhs]d[a-z][0-9]_" -e "^disk_mmcblk[0-9]p[0-9]_" |grep ^disk|grep -e ent= -e ites= -e ms= -e ted= -e ors= -e ged= -e ads=
+      echo "disk,target="$1","reads-completed=$2   ;echo ;
+      echo "disk,target="$1","reads-merged=$3      ;echo ;
+      echo "disk,target="$1","reads-sectors=$4     ;echo ;
+      echo "disk,target="$1","ms-reads=$5          ;echo ;
+      echo "disk,target="$1","writes-completed=$6  ;echo ;
+      echo "disk,target="$1","writes-merged=$7     ;echo ;
+      echo "disk,target="$1","writes-sectors=$8    ;echo ;
+      echo "disk,target="$1","ms-writes=$9         ;echo ;
+      echo "disk,target="$1","io-current=${10}     ;echo ;
+      echo "disk,target="$1","io-ms=${11}          ;echo ;
+      echo "disk,target="$1","io-ms-weighted=${12} ; done| grep -v -e  "^disk_[vhs]d[a-z][0-9]_" -e "^disk_mmcblk[0-9]p[0-9]_" |grep ^disk|grep -e ent= -e ites= -e ms= -e ted= -e ors= -e ged= -e ads=
 
-  which smartctl&>/dev/null && { _physical_disks |while read disk;do  diskinfo=$(smartctl -A ${disk} 2>/dev/null) ;
+  which smartctl &>/dev/null && { _physical_disks |while read disk;do  diskinfo=$(smartctl -A ${disk} 2>/dev/null) ;
                                               echo "$diskinfo" | awk '/Power_On_Hours/ {print "sys_disk_hours,target='${disk/\/dev\//}'="$NF}'
                                               echo "$diskinfo" | awk '/Multi_Zone_Error_Rate/ {print "sys_disk_error_multizone,target='${disk/\/dev\//}'="$NF}'
-                                              echo "$diskinfo" |cut -d"(" -f1 | awk '/Reallocated_Sector_Ct/ {print "sys_disk_error_sector_realloc,target='${disk/\/dev\//}'="$NF}'
-
+                                              echo "$diskinfo" | cut -d"(" -f1 | awk '/Reallocated_Sector_Ct/ {print "sys_disk_error_sector_realloc,target='${disk/\/dev\//}'="$NF}'
                                               echo "$diskinfo" | awk '/Current_Pending_Sector/ {print "sys_disk_error_pending_sector,target='${disk/\/dev\//}'="$NF}'
                                               echo "$diskinfo" | awk '/Seek_Error_Rate/ {print "sys_disk_error_seek_rate,target='${disk/\/dev\//}'="$NF}'
-                                              echo "$diskinfo" |cut -d"(" -f1 | awk '/Temperature_Celsius/ {print "temp_disk,target='${disk/\/dev\//}'="$NF}'
+                                              echo "$diskinfo" | cut -d"(" -f1 | awk '/Temperature_Celsius/ {print "temp_disk,target='${disk/\/dev\//}'="$NF}'
                                               done |grep ^sys_disk
                                 }
 
@@ -233,7 +238,7 @@ _dockerhubstats() {
           done
         echo -n ; } ;
 
-                  done|sed 's/","/_/g;s/\]//g;s/",/=/g;s/dockerhub_/\ndockerhub_/g'  ; } ;
+                  done|sed 's/","/_/g;s/\]//g;s/",/=/g;s/dockerhub_/\ndockerhub_/g'  |grep dockerhub_ ;  } ;
 echo -n ; } ;
 
                         #images=$(echo "$imageresult" |  jq -c '.results[]  | .images[]' |jq .)
@@ -257,8 +262,12 @@ wait
   (which vnstat >/dev/null && ( vnstat --oneline -tr 30 2>&1 |grep -v -e ^$ -e ^Traffic -e ^Ŝampling|grep "packets/s" |grep -e kbit -e Mbit| sed 's/ \+/ /g;s/^ \+//g;s/,/./g;s/^\(r\|t\)x/traffic_vnstat_live_30s_\0=/g;s/\..\+ Mbit/000\0/g;s/ kbit.\+\/s//g;s/Mbit\/s.\+//g;s/rx=/rx=-/g;s/ \+//g' )) &
 ###System
 
-(c=0;grep ogomip /proc/cpuinfo|while read a;do a=${a// /};echo ${a//:/_$c"="};let c+=1;done |sed 's/ //g;s/\t//g';
-for i in $(seq 0 31);do test -f /sys/devices/system/cpu/cpufreq/policy$i/scaling_cur_freq && echo "cpufreq_"$i"="$(cat /sys/devices/system/cpu/cpufreq/policy$i/scaling_cur_freq);done  >&5 ) 2>>/dev/shm/picoinflux.stderr.run.log &
+(c=0;grep ogomip /proc/cpuinfo|while read a;do a=${a// /};echo ${a//:/,target=$c",value="};let c+=1;
+test -f /sys/devices/system/cpu/cpufreq/policy$c/scaling_cur_freq && echo "cpufreq,target="$c",value="$(cat /sys/devices/system/cpu/cpufreq/policy$i/scaling_cur_freq) >&5 
+done |sed 's/ //g;s/\t//g';
+#for i in $(seq 0 $c);do ;done  >&5 
+
+) 2>>/dev/shm/picoinflux.stderr.run.log &
 test -f /proc/meminfo && (cat /proc/meminfo |grep -e ^Mem -e ^VmallocTotal |sed 's/ \+//g;s/:/=/g;s/kB$//g'  >&5 ) 2>>/dev/shm/picoinflux.stderr.run.log &
 
 (_sys_load_percent | grep -v =$) &
