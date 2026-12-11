@@ -199,9 +199,11 @@ which fail2ban-client >/dev/null && fail2ban-client status|grep -i -v number|gre
 
 ## temperatures
         # intel nuc new gen reports -263200 on temp0 for no reason
-              for i in $(seq 0 31);do test -f /sys/devices/virtual/thermal/thermal_zone$i/temp && echo "temp_"$i"="$(cat /sys/devices/virtual/thermal/thermal_zone$i/temp);done|sed 's/-263200//g'
-              for h in $(seq 0 31);do for i in $(seq 0 31);do test -f /sys/class/hwmon/hwmon$h/device/temp"$i"_input && echo "temp_hwmon_"$h"_"$i"="$(cat /sys/class/hwmon/hwmon$h/device/temp"$i"_input); test -f /sys/class/hwmon/hwmon$h/temp"$i"_input && echo "temp_hwmon_"$h"_"$i"="$(cat /sys/class/hwmon/hwmon$h/temp"$i"_input);done;done|sed 's/-263200//g'
-              
+              ( for i in $(seq 0 31);do test -f /sys/devices/virtual/thermal/thermal_zone$i/temp && echo "temp,target="$i",value="$(cat /sys/devices/virtual/thermal/thermal_zone$i/temp 2>/dev/null );done|sed 's/-263200//g'
+              for h in $(seq 0 31);do for i in $(seq 0 31);do 
+                                                              test -f /sys/class/hwmon/hwmon$h/device/temp"$i"_input && echo "temp,target=hwmon_"$h"_"$i",value="$(cat /sys/class/hwmon/hwmon$h/device/temp"$i"_input 2>/dev/null ); 
+                                                              test -f /sys/class/hwmon/hwmon$h/temp"$i"_input && echo "temp,target=hwmon_"$h"_"$i",value="$(cat /sys/class/hwmon/hwmon$h/temp"$i"_input 2>/dev/null );
+                                                           done;done|sed 's/-263200//g' ) |grep -v "value=$"
 echo ;};  
 ## end sysstats
 
